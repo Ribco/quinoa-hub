@@ -1,0 +1,10 @@
+qhub
+*.exe
+*.apk
+*.deb
+*.tar.gz
+*.zip
+*.log
+.DS_Store
+.vscode/
+.idea/
