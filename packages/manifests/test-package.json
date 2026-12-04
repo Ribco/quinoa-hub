@@ -1,0 +1,14 @@
+{
+  "name": "test-package",
+  "version": "1.0.0",
+  "description": "TODO: describe this package",
+  "category": "utilities",
+  "platforms": [
+    "all"
+  ],
+  "dependencies": [],
+  "website": "",
+  "url": "",
+  "sha256": "",
+  "archive_type": ""
+}
