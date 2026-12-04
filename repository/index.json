@@ -2,14 +2,33 @@
   "name": "Quinoa Official Repository",
   "description": "Official software repository for Quinoa Hub",
   "version": 1,
+  "generated_at": "2026-12-04T23:15:05Z",
   "packages": [
     {
       "name": "quinoa-termux",
       "version": "1.1.0",
       "description": "Command-line system and network diagnostics for Termux",
       "category": "system-tools",
-      "platforms": ["android", "termux"],
+      "platforms": [
+        "android",
+        "termux"
+      ],
+      "dependencies": null,
       "website": "https://github.com/Ribco/quinoa-termux",
+      "url": "",
+      "sha256": "",
+      "archive_type": ""
+    },
+    {
+      "name": "test-package",
+      "version": "1.0.0",
+      "description": "TODO: describe this package",
+      "category": "utilities",
+      "platforms": [
+        "all"
+      ],
+      "dependencies": [],
+      "website": "",
       "url": "",
       "sha256": "",
       "archive_type": ""

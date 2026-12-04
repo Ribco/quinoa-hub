@@ -8,3 +8,5 @@ qhub
 .DS_Store
 .vscode/
 .idea/
+private.key
+*.key

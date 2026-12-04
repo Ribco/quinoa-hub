@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quinoa Hub Desktop</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101117;color:#f4f3fa;font:15px system-ui}
+aside{position:fixed;inset:0 auto 0 0;width:220px;background:#151620;padding:25px;border-right:1px solid #292b39}
+.brand{font-size:22px;font-weight:800;margin-bottom:45px}.brand span{color:#7968ff}
+nav button{display:block;width:100%;text-align:left;padding:13px;background:transparent;border:0;color:#aaaec0;border-radius:8px;margin:5px 0;cursor:pointer}
+nav button:hover{background:#29263e;color:white}
+main{margin-left:220px;padding:35px;max-width:1250px}
+h1{margin:0 0 8px;font-size:29px}.muted{color:#999caf}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:28px 0}
+.card,.panel{background:#191b25;border:1px solid #2a2d3a;border-radius:12px;padding:20px}
+.number{font-size:32px;font-weight:800;margin-top:12px}
+.package{padding:16px 0;border-bottom:1px solid #2c2e3b;display:flex;justify-content:space-between;gap:12px}
+.tag{color:#c3bbff;background:#302b50;border-radius:30px;padding:5px 10px;font-size:12px}
+.error{color:#ff9292}button{font:inherit}
+</style>
+</head>
+<body>
+<aside>
+<div class="brand">Quinoa<span>Hub</span></div>
+<nav>
+<button onclick="load()">Overview</button>
+<button onclick="showPackages()">Packages</button>
+<button onclick="showInstalled()">Installed</button>
+</nav>
+<div class="muted" style="position:absolute;bottom:25px">Universal software ecosystem</div>
+</aside>
+<main>
+<h1 id="heading">Overview</h1>
+<div class="muted">Your software, all in one place.</div>
+<div class="cards">
+<div class="card"><div class="muted">Catalog packages</div><div class="number" id="catalog">—</div></div>
+<div class="card"><div class="muted">Installed packages</div><div class="number" id="installed">—</div></div>
+<div class="card"><div class="muted">Version</div><div class="number" id="version">0.8.0</div></div>
+</div>
+<div class="panel">
+<h3 id="sectionTitle">Package catalog</h3>
+<div id="content" class="muted">Loading Quinoa Hub...</div>
+</div>
+</main>
+<script>
+const content=document.getElementById("content");
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function call(name){return await window.go.main.App[name]();}
+function render(items){
+ content.innerHTML=items.length?items.map(p=>`<div class="package"><div><b>${esc(p.name)}</b><div class="muted">${esc(p.description||"No description")}</div></div><span class="tag">v${esc(p.version)}</span></div>`).join(""):"No packages found.";
+}
+async function load(){
+ try{
+ const [p,i,v]=await Promise.all([call("Packages"),call("Installed"),call("Version")]);
+ document.getElementById("catalog").textContent=p.length;
+ document.getElementById("installed").textContent=i.length;
+ document.getElementById("version").textContent=v;
+ document.getElementById("heading").textContent="Overview";
+ document.getElementById("sectionTitle").textContent="Package catalog";
+ render(p);
+ }catch(e){content.innerHTML='<span class="error">Could not load Quinoa Hub data: '+esc(e)+'</span>';}
+}
+async function showPackages(){document.getElementById("heading").textContent="Packages";document.getElementById("sectionTitle").textContent="Available packages";try{render(await call("Packages"));}catch(e){content.textContent=e;}}
+async function showInstalled(){document.getElementById("heading").textContent="Installed";document.getElementById("sectionTitle").textContent="Installed software";try{render(await call("Installed"));}catch(e){content.textContent=e;}}
+load();
+</script>
+</body>
+</html>

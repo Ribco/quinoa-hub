@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#11131a">
+<title>Quinoa Hub</title>
+<style>
+:root{color-scheme:dark;--bg:#101117;--panel:#191b25;--panel2:#202330;--text:#f2f2f7;--muted:#9699aa;--accent:#7968ff;--border:#2b2e3b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px Inter,system-ui,sans-serif}
+button,input{font:inherit}
+.layout{display:flex;min-height:100vh}
+aside{width:235px;background:#14151d;border-right:1px solid var(--border);padding:25px 16px;flex-shrink:0}
+.brand{font-size:21px;font-weight:800;letter-spacing:-.8px;padding:5px 10px 30px}
+.brand span{color:var(--accent)}
+.nav{display:grid;gap:7px}
+.nav button{background:transparent;border:0;color:var(--muted);text-align:left;padding:12px;border-radius:9px;cursor:pointer}
+.nav button.active,.nav button:hover{background:#252338;color:white}
+main{padding:34px;width:100%;max-width:1250px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:28px}
+h1{font-size:28px;margin:0 0 7px;letter-spacing:-1px}
+.sub{color:var(--muted)}
+.status{background:#193126;color:#75e3a2;border:1px solid #28543b;padding:8px 12px;border-radius:30px;font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-bottom:28px}
+.card,.panel{background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:20px}
+.metric{font-size:30px;font-weight:750;margin-top:12px}
+.muted{color:var(--muted);font-size:13px}
+.panel{margin-bottom:20px}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:17px}
+h2{font-size:17px;margin:0}
+input{background:var(--panel2);border:1px solid var(--border);padding:10px 13px;border-radius:8px;color:white;max-width:230px;width:100%}
+button.primary{background:var(--accent);color:white;border:0;border-radius:8px;padding:10px 15px;cursor:pointer}
+.package{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:15px 0;border-top:1px solid var(--border)}
+.package:first-child{border-top:0}
+.package strong{display:block;margin-bottom:5px}
+.tag{font-size:11px;color:#bcb5ff;background:#302b50;padding:5px 8px;border-radius:20px}
+.empty{color:var(--muted);padding:20px 0}
+footer{color:var(--muted);font-size:12px;padding:15px 2px}
+@media(max-width:700px){.layout{display:block}aside{width:100%;padding:12px;border-right:0;border-bottom:1px solid var(--border)}.brand{padding:8px 10px 13px}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap;padding:9px}main{padding:22px 15px}.cards{grid-template-columns:1fr 1fr}.top{align-items:flex-start}.package{align-items:flex-start}}
+@media(max-width:420px){.cards{grid-template-columns:1fr}.top{display:block}.status{display:inline-block;margin-top:12px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <div class="brand">Quinoa<span>Hub</span></div>
+  <nav class="nav">
+    <button class="active" data-page="overview">Overview</button>
+    <button data-page="packages">Packages</button>
+    <button data-page="installed">Installed</button>
+  </nav>
+</aside>
+<main>
+  <div class="top">
+    <div><h1 id="heading">Overview</h1><div class="sub">Your universal software ecosystem.</div></div>
+    <div class="status" id="connection">● Connecting</div>
+  </div>
+
+  <section id="overview">
+    <div class="cards">
+      <div class="card"><div class="muted">Catalog packages</div><div class="metric" id="packageCount">—</div></div>
+      <div class="card"><div class="muted">Installed packages</div><div class="metric" id="installedCount">—</div></div>
+      <div class="card"><div class="muted">Hub version</div><div class="metric" id="version">0.8.0</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Recent catalog packages</h2><button class="primary" onclick="showPage('packages')">Browse packages</button></div>
+      <div id="recentPackages" class="empty">Loading packages...</div>
+    </div>
+  </section>
+
+  <section id="packages" hidden>
+    <div class="panel">
+      <div class="panel-head"><h2>Package catalog</h2><input id="search" placeholder="Search packages..." oninput="renderPackages()"></div>
+      <div id="packageList" class="empty">Loading...</div>
+    </div>
+  </section>
+
+  <section id="installed" hidden>
+    <div class="panel">
+      <div class="panel-head"><h2>Installed software</h2><button class="primary" onclick="refresh()">Refresh</button></div>
+      <div id="installedList" class="empty">Loading...</div>
+    </div>
+  </section>
+  <footer>Quinoa Hub · Universal software ecosystem · Local dashboard</footer>
+</main>
+</div>
+<script>
+let packages=[],installed=[];
+async function api(path){
+  const r=await fetch(path);
+  const j=await r.json();
+  if(!r.ok||!j.ok)throw Error(j.error||"Request failed");
+  return j.data;
+}
+function safe(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function packageHTML(p){
+  return `<div class="package"><div><strong>${safe(p.name)}</strong><div class="muted">${safe(p.description||"No description")}</div></div><span class="tag">v${safe(p.version)}</span></div>`;
+}
+function renderPackages(){
+  const q=(document.getElementById("search")?.value||"").toLowerCase();
+  const filtered=packages.filter(p=>(p.name+" "+p.description+" "+p.category).toLowerCase().includes(q));
+  document.getElementById("packageList").innerHTML=filtered.length?filtered.map(packageHTML).join(""):'<div class="empty">No matching packages.</div>';
+}
+function showPage(page){
+  for(const id of ["overview","packages","installed"])document.getElementById(id).hidden=id!==page;
+  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+  document.getElementById("heading").textContent=page[0].toUpperCase()+page.slice(1);
+}
+document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
+async function refresh(){
+  try{
+    const [p,i,h]=await Promise.all([api("/api/packages"),api("/api/installed"),api("/api/health")]);
+    packages=p||[];installed=i||[];
+    document.getElementById("connection").textContent="● Connected";
+    document.getElementById("packageCount").textContent=packages.length;
+    document.getElementById("installedCount").textContent=installed.length;
+    document.getElementById("version").textContent=h.version;
+    document.getElementById("recentPackages").innerHTML=packages.length?packages.slice(0,5).map(packageHTML).join(""):'<div class="empty">Your catalog is empty.</div>';
+    document.getElementById("installedList").innerHTML=installed.length?installed.map(p=>packageHTML(p)).join(""):'<div class="empty">No packages installed yet.</div>';
+    renderPackages();
+  }catch(e){
+    document.getElementById("connection").textContent="● Disconnected";
+    document.getElementById("recentPackages").textContent=e.message;
+  }
+}
+refresh();
+</script>
+</body>
+</html>
