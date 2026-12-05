@@ -17,6 +17,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - uses: actions/checkout@v4
@@ -33,12 +36,9 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="0.7.0"
-
           mkdir -p apt-repo/pool/main/q/quinoa
 
           for ARCH in amd64 arm64; do
-            echo "Building Linux $ARCH..."
-
             WORK="$(mktemp -d)"
             mkdir -p "$WORK/DEBIAN" "$WORK/usr/bin"
 
@@ -60,7 +60,6 @@ jobs:
 
             dpkg-deb --build "$WORK" \
               "apt-repo/pool/main/q/quinoa/quinoa_${VERSION}_${ARCH}.deb"
-
             rm -rf "$WORK"
           done
 
@@ -71,21 +70,17 @@ jobs:
           for ARCH in amd64 arm64; do
             DIR="apt-repo/dists/stable/main/binary-$ARCH"
             mkdir -p "$DIR"
-
             (
               cd apt-repo
               dpkg-scanpackages --arch "$ARCH" pool /dev/null \
                 > "dists/stable/main/binary-$ARCH/Packages"
             )
-
             gzip -n -9c "$DIR/Packages" > "$DIR/Packages.gz"
           done
 
-          mkdir -p apt-repo/dists/stable
-
           cd apt-repo/dists/stable
 
-          cat > Release <<EOF2
+          cat > Release <<'RELEASE'
           Origin: Quinoa Studio
           Label: Quinoa Hub
           Suite: stable
@@ -93,8 +88,7 @@ jobs:
           Architectures: amd64 arm64
           Components: main
           Description: Quinoa Hub APT repository
-          SHA256:
-          EOF2
+          RELEASE
 
           for FILE in main/binary-*/*; do
             HASH=$(sha256sum "$FILE" | cut -d ' ' -f 1)
@@ -107,20 +101,17 @@ jobs:
           APT_PRIVATE_KEY: ${{ secrets.QUINOA_APT_PRIVATE_KEY }}
         run: |
           set -euo pipefail
+          test -n "$APT_PRIVATE_KEY"
 
-          test -n "$APT_PRIVATE_KEY" || {
-            echo "Missing QUINOA_APT_PRIVATE_KEY secret"
-            exit 1
-          }
-
-          printf '%s' "$APT_PRIVATE_KEY" | gpg --batch --import
+          printf '%s' "$APT_PRIVATE_KEY" |
+            gpg --batch --pinentry-mode loopback --passphrase '' --import
 
           cd apt-repo/dists/stable
 
-          gpg --batch --yes --armor \
-            --clearsign -o InRelease Release
+          gpg --batch --yes --batch --pinentry-mode loopback --passphrase '' \
+            --armor --clearsign -o InRelease Release
 
-          gpg --batch --yes \
+          gpg --batch --yes --batch --pinentry-mode loopback --passphrase '' \
             --detach-sign -o Release.gpg Release
 
       - uses: actions/configure-pages@v5
