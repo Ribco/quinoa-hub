@@ -1,0 +1,133 @@
+name: Build and Deploy Quinoa APT Repository
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: quinoa-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install packaging tools
+        run: sudo apt-get update && sudo apt-get install -y dpkg-dev gnupg
+
+      - name: Build Debian packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="0.7.0"
+
+          mkdir -p apt-repo/pool/main/q/quinoa
+
+          for ARCH in amd64 arm64; do
+            echo "Building Linux $ARCH..."
+
+            WORK="$(mktemp -d)"
+            mkdir -p "$WORK/DEBIAN" "$WORK/usr/bin"
+
+            GOOS=linux GOARCH="$ARCH" CGO_ENABLED=0 \
+              go build -trimpath -ldflags="-s -w" \
+              -o "$WORK/usr/bin/qhub" ./cmd/qhub
+
+            ln -s qhub "$WORK/usr/bin/quinoa"
+
+            cat > "$WORK/DEBIAN/control" <<CONTROL
+          Package: quinoa
+          Version: $VERSION
+          Architecture: $ARCH
+          Maintainer: Quinoa Studio
+          Section: utils
+          Priority: optional
+          Description: Quinoa Hub universal software ecosystem
+          CONTROL
+
+            dpkg-deb --build "$WORK" \
+              "apt-repo/pool/main/q/quinoa/quinoa_${VERSION}_${ARCH}.deb"
+
+            rm -rf "$WORK"
+          done
+
+      - name: Generate APT indexes
+        run: |
+          set -euo pipefail
+
+          for ARCH in amd64 arm64; do
+            DIR="apt-repo/dists/stable/main/binary-$ARCH"
+            mkdir -p "$DIR"
+
+            (
+              cd apt-repo
+              dpkg-scanpackages --arch "$ARCH" pool /dev/null \
+                > "dists/stable/main/binary-$ARCH/Packages"
+            )
+
+            gzip -n -9c "$DIR/Packages" > "$DIR/Packages.gz"
+          done
+
+          mkdir -p apt-repo/dists/stable
+
+          cd apt-repo/dists/stable
+
+          cat > Release <<EOF2
+          Origin: Quinoa Studio
+          Label: Quinoa Hub
+          Suite: stable
+          Codename: stable
+          Architectures: amd64 arm64
+          Components: main
+          Description: Quinoa Hub APT repository
+          SHA256:
+          EOF2
+
+          for FILE in main/binary-*/*; do
+            HASH=$(sha256sum "$FILE" | cut -d ' ' -f 1)
+            SIZE=$(wc -c < "$FILE" | tr -d ' ')
+            echo " $HASH $SIZE $FILE" >> Release
+          done
+
+      - name: Sign APT repository
+        env:
+          APT_PRIVATE_KEY: ${{ secrets.QUINOA_APT_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          test -n "$APT_PRIVATE_KEY" || {
+            echo "Missing QUINOA_APT_PRIVATE_KEY secret"
+            exit 1
+          }
+
+          printf '%s' "$APT_PRIVATE_KEY" | gpg --batch --import
+
+          cd apt-repo/dists/stable
+
+          gpg --batch --yes --armor \
+            --clearsign -o InRelease Release
+
+          gpg --batch --yes \
+            --detach-sign -o Release.gpg Release
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apt-repo
+
+      - uses: actions/deploy-pages@v4
+        id: deployment
